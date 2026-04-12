@@ -2,36 +2,106 @@
 
 Fencepost is the identity and access control layer for AI agents. It sits between an agent and the real services it uses, so each agent can have scoped permissions, automatic credential rotation, human approval for risky actions, and a permanent audit trail on Hedera.
 
-## Why This Exists
+## What Problem It Solves
 
-Most agent stacks start with one shared API key and grow from there. That makes access hard to control, hard to audit, and hard to revoke safely.
+Most agent systems begin with one shared API key and expand from there. That is simple at first, but it creates three predictable failures:
 
-Fencepost solves that by giving each agent its own identity, policy boundary, and proof trail. The goal is to let teams ship agents without handing every bot full access to every service.
+1. Access is too broad.
+2. Approval and revocation are difficult.
+3. Auditing is incomplete or easy to tamper with.
 
-## How It Works
+Fencepost fixes that by putting a control layer in front of every agent action. The agent keeps a small scoped token, the real service credentials stay in a vault, and every important decision is recorded on Hedera.
+
+## Core Idea
+
+Fencepost is built around one principle: the agent should never talk directly to the real service.
+
+Instead, every request flows through a narrow control boundary that answers four questions:
+
+1. Who is this agent?
+2. Is this action allowed?
+3. Does this action need approval?
+4. Can we prove what happened later?
+
+That gives you least-privilege access, safe delegation, and a durable proof trail.
+
+## End-To-End Flow
 
 1. A user registers an agent in the dashboard.
-2. Fencepost issues a scoped token for that agent.
-3. The agent sends requests to Fencepost instead of directly to Gmail, Slack, Stripe, or other services.
+2. Fencepost creates the agent identity and scoped token.
+3. The agent sends requests to Fencepost instead of directly to Gmail, Slack, Stripe, or another provider.
 4. Fencepost checks identity, scope, budget, and approval rules.
-5. If the action is allowed, Fencepost forwards the request using the real provider credential stored in the vault.
-6. Every important decision is recorded on Hedera for auditability.
+5. If the request is allowed, Fencepost uses the stored provider credential to forward the call.
+6. If the request needs human review, the user can approve or deny it from the dashboard.
+7. Every meaningful event is written to Hedera so the action history is permanent and verifiable.
 
 ## High-Level Architecture
 
-```text
-Agent
-  -> Fencepost HTTP layer
-    -> Identity check
-    -> Scope / policy check
-    -> Budget check
-    -> Approval gate when needed
-    -> Credential vault + forwarder
-    -> Hedera audit trail
-    -> External service
+```mermaid
+flowchart LR
+  A[Agent] --> B[Fencepost HTTP Layer]
+  B --> C[Identity Check]
+  C --> D[Scope and Policy Check]
+  D --> E[Budget Check]
+  E --> F{Approval Required?}
+  F -- No --> G[Credential Vault]
+  F -- Yes --> H[Dashboard Approval]
+  H -- Approve --> G
+  H -- Deny --> I[Denied Response]
+  G --> J[Forward to Provider]
+  J --> K[External Service]
+  B --> L[Hedera Audit Trail]
+  H --> L
+  J --> L
+  I --> L
 ```
 
-### Main Layers
+## Data Flow
+
+```mermaid
+sequenceDiagram
+  participant User
+  participant Dashboard
+  participant Agent
+  participant Fencepost
+  participant Vault
+  participant Provider
+  participant Hedera
+
+  User->>Dashboard: Register agent
+  Dashboard->>Fencepost: Create agent, token, scopes
+  Fencepost->>Hedera: Create audit topic and identity proof
+  Dashboard-->>User: Return scoped token
+
+  Agent->>Fencepost: Send action request
+  Fencepost->>Fencepost: Check identity, scope, budget
+  alt Requires approval
+    Fencepost->>Dashboard: Emit pending approval
+    User->>Dashboard: Approve or deny
+    alt Approved
+      Dashboard->>Fencepost: Approve request
+      Fencepost->>Vault: Load provider secret
+      Vault-->>Fencepost: Decrypted credential
+      Fencepost->>Provider: Forward request
+      Provider-->>Fencepost: Response
+      Fencepost->>Hedera: Write approval and action proof
+      Fencepost-->>Agent: Return success
+    else Denied
+      Dashboard->>Fencepost: Deny request
+      Fencepost->>Hedera: Write denial proof
+      Fencepost-->>Agent: Return denied response
+    end
+  else Auto-approved
+    Fencepost->>Vault: Load provider secret
+    Vault-->>Fencepost: Decrypted credential
+    Fencepost->>Provider: Forward request
+    Provider-->>Fencepost: Response
+    Fencepost->>Hedera: Write allow proof
+    Fencepost-->>Agent: Return success
+  end
+```
+
+## Main Layers
 
 - `src/server.ts` is the entry point that wires the app together.
 - `src/proxy/` contains the request checks and forwarding path.
@@ -41,7 +111,7 @@ Agent
 - `src/crypto/` contains secret encryption and decryption.
 - `src/dashboard/` contains the UI shown to the user.
 
-## Repo Navigation
+## How To Navigate The Code
 
 If you want to understand the project quickly, read in this order:
 
@@ -71,7 +141,7 @@ npm run dev
 open http://localhost:3000
 ```
 
-## Notes
+## Working Notes
 
 - Keep `.env` and local database files out of Git.
 - The `.agents/` and `.windsurf/` folders are part of the project workflow and should usually stay tracked.
