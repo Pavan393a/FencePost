@@ -1,4 +1,4 @@
-<<<<<<< HEAD
+
 # Fencepost
 
 Fencepost is the identity and access control layer for AI agents. It sits between an agent and the real services it uses, so each agent can have scoped permissions, automatic credential rotation, human approval for risky actions, and a permanent audit trail on Hedera.
