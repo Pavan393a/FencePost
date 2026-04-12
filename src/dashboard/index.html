@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fencepost — Agent Control Plane</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+
+<body>
+
+  <header>
+    <h1>Fence<span>post</span></h1>
+    <div class="hedera-badge">
+      <div class="dot"></div>
+      Every action proven on Hedera
+    </div>
+  </header>
+
+  <div class="stats-bar">
+    <div class="stat">
+      <div class="label">Active Agents</div>
+      <div class="value blue" id="stat-agents">—</div>
+    </div>
+    <div class="stat">
+      <div class="label">Approved (24h)</div>
+      <div class="value green" id="stat-approved">—</div>
+    </div>
+    <div class="stat">
+      <div class="label">Blocked (24h)</div>
+      <div class="value red" id="stat-blocked">—</div>
+    </div>
+    <div class="stat">
+      <div class="label">Pending Approvals</div>
+      <div class="value yellow" id="stat-pending">—</div>
+    </div>
+    <div class="stat">
+      <div class="label">Cost (24h USD)</div>
+      <div class="value" id="stat-cost">—</div>
+    </div>
+  </div>
+
+  <!-- Pending Approvals Panel — only visible when approvals exist -->
+  <div id="approvals-panel"
+    style="display:none;margin:0 24px 16px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.3);border-radius:10px;padding:16px">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
+      <div style="width:8px;height:8px;background:var(--yellow);border-radius:50%;animation:pulse 1.5s infinite"></div>
+      <strong style="font-size:14px">Pending Approvals</strong>
+      <span id="approvals-count"
+        style="background:var(--yellow);color:#000;border-radius:12px;padding:1px 8px;font-size:11px;font-weight:700"></span>
+    </div>
+    <div id="approvals-list"></div>
+  </div>
+
+  <div class="layout">
+    <!-- Sidebar: agent list -->
+    <div class="sidebar">
+      <div class="sidebar-header">
+        <h2>Agents</h2>
+        <button class="btn btn-primary" onclick="openRegisterModal()">+ Register</button>
+      </div>
+      <div id="agent-list"></div>
+    </div>
+
+    <!-- Main: rules + real-time audit log -->
+    <div class="main">
+      <div class="main-header">
+          <div class="main-header-left">
+            <h2 id="audit-title">Live Audit Log</h2>
+            <div id="agent-context" class="context-chip context-chip-neutral">No agent selected</div>
+          </div>
+          <div class="main-header-actions">
+            <div id="approval-flag" class="context-chip context-chip-warning is-hidden">0 approvals pending</div>
+          <a id="hcs-topic-link" href="#" target="_blank"
+              class="main-header-link">HashScan ↗</a>
+          <div class="live-indicator">
+            <div class="dot"></div>Live · Hedera HCS
+          </div>
+        </div>
+      </div>
+
+      <div id="agent-overview" class="agent-overview is-hidden">
+        <div class="overview-card">
+          <div class="overview-label">Owner</div>
+          <div class="overview-value" id="overview-owner">—</div>
+        </div>
+        <div class="overview-card">
+          <div class="overview-label">Budget</div>
+          <div class="overview-value" id="overview-budget">—</div>
+        </div>
+        <div class="overview-card">
+          <div class="overview-label">Rules</div>
+          <div class="overview-value" id="overview-rules">—</div>
+        </div>
+        <div class="overview-card overview-card-wide">
+          <div class="overview-label">Last activity</div>
+          <div class="overview-value" id="overview-last-activity">—</div>
+        </div>
+      </div>
+
+      <!-- Rules panel — visible when agent selected -->
+      <div id="rules-panel" style="display:none;border-bottom:1px solid var(--border);padding:16px 24px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <span
+            style="font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px">Approval
+            Rules</span>
+          <button class="btn btn-primary" style="font-size:12px;padding:4px 10px" onclick="toggleAddRule()">+ Add
+            Rule</button>
+        </div>
+
+        <!-- Add rule form — hidden by default -->
+        <div id="add-rule-form"
+          style="display:none;background:rgba(59,130,246,0.06);border:1px solid rgba(59,130,246,0.2);border-radius:8px;padding:12px;margin-bottom:12px">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+            <div>
+              <div style="font-size:11px;color:var(--muted);margin-bottom:4px">Method</div>
+              <select id="rule-method"
+                style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 8px;border-radius:6px;font-size:13px">
+                <option value="*">ANY</option>
+                <option value="GET">GET</option>
+                <option value="POST">POST</option>
+                <option value="PUT">PUT</option>
+                <option value="DELETE">DELETE</option>
+                <option value="PATCH">PATCH</option>
+              </select>
+            </div>
+            <div style="flex:1;min-width:160px">
+              <div style="font-size:11px;color:var(--muted);margin-bottom:4px">Path Pattern</div>
+              <input id="rule-pattern" type="text" placeholder="e.g. */send* or *"
+                style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 8px;border-radius:6px;font-size:13px" />
+            </div>
+            <div>
+              <div style="font-size:11px;color:var(--muted);margin-bottom:4px">Action</div>
+              <select id="rule-action"
+                style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 8px;border-radius:6px;font-size:13px">
+                <option value="require_approval">Require Approval</option>
+                <option value="allow">Allow</option>
+                <option value="deny">Deny</option>
+              </select>
+            </div>
+            <div>
+              <div style="font-size:11px;color:var(--muted);margin-bottom:4px">Priority</div>
+              <input id="rule-priority" type="number" value="0" min="0" max="100"
+                style="width:64px;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 8px;border-radius:6px;font-size:13px" />
+            </div>
+            <button class="btn btn-primary" style="font-size:12px;padding:6px 14px" onclick="addRule()">Add</button>
+            <button class="btn" style="font-size:12px;padding:6px 10px;background:var(--border);color:var(--text)"
+              onclick="toggleAddRule()">Cancel</button>
+          </div>
+        </div>
+
+        <div id="rules-list"></div>
+      </div>
+
+
+      <div id="audit-wrapper">
+        <table id="audit-table">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Agent</th>
+              <th>Service</th>
+              <th>Endpoint</th>
+              <th>Decision</th>
+              <th>Cost</th>
+              <th>Proof / Action</th>
+            </tr>
+          </thead>
+          <tbody id="audit-body"></tbody>
+        </table>
+        <div class="empty-state" id="empty-state" style="display:none">
+          <p>No events yet.</p>
+          <p>Make an API call through Fencepost to see it here.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Register Agent Modal -->
+  <div class="modal-overlay" id="register-modal">
+    <div class="modal" style="width:540px">
+      <h3>Register New Agent</h3>
+
+      <div class="form-group">
+        <label>Agent Type</label>
+        <select id="reg-type" onchange="onTypeChange()">
+          <option value="gmail">📧 Email Agent</option>
+          <option value="shopping">🛒 Shopping Bot</option>
+          <option value="calendar">📅 Calendar Agent</option>
+          <option value="slack">💬 Slack Bot</option>
+          <option value="payment">💳 Payment Agent</option>
+          <option value="custom" selected>🔧 Custom Agent</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>Agent Name</label>
+        <input id="reg-name" type="text" placeholder="e.g. payments-bot" />
+      </div>
+      <div class="form-group">
+        <label>Owner / Team</label>
+        <input id="reg-owner" type="text" placeholder="e.g. acme-corp" />
+      </div>
+
+      <div class="form-group" id="reg-budget-group" style="display:none">
+        <label>Monthly Budget (USD)</label>
+        <input id="reg-budget" type="number" value="10" min="0" step="0.01" />
+      </div>
+
+
+
+      <div class="modal-actions">
+        <button class="btn btn-cancel" onclick="closeModal('register-modal')">Cancel</button>
+        <button class="btn btn-primary" onclick="registerAgent()">Create Agent</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Agent Detail Modal -->
+  <div class="modal-overlay" id="detail-modal">
+    <div class="modal" style="width:500px">
+      <div class="modal-success-icon">✓</div>
+      <h3 id="detail-name" style="text-align:center;margin-bottom:4px"></h3>
+      <p style="text-align:center;color:var(--muted);font-size:13px;margin-bottom:28px">Agent registered · Identity recorded on Hedera</p>
+
+      <div style="font-size:13px;color:var(--text);margin-bottom:16px">
+        Give this to your agent as its API key. All its actions will go through Fencepost — your real API key stays on the server and is never exposed.
+      </div>
+
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+        <div class="token-code" id="detail-token"
+          style="padding:12px 14px;border-radius:8px;word-break:break-all;flex:1;font-size:12px"></div>
+        <button class="btn btn-primary" style="white-space:nowrap;flex-shrink:0;padding:10px 16px" onclick="copyToken()">Copy</button>
+      </div>
+
+      <div class="token-code" id="detail-snippet"
+        style="padding:12px 14px;border-radius:8px;white-space:pre;font-size:11px;line-height:1.9;color:var(--muted)"></div>
+
+      <div style="margin-top:16px;padding:12px 14px;background:rgba(48,209,88,0.06);border:1px solid rgba(48,209,88,0.15);border-radius:8px;font-size:12px;color:var(--muted);line-height:1.6">
+        Every action this agent takes — approved, blocked, or held for review — appears in the audit log in real time with permanent proof on Hedera.
+      </div>
+
+      <div class="modal-actions" style="margin-top:24px">
+        <button id="detail-done-btn" class="btn btn-primary" style="width:100%;padding:12px" onclick="closeModal('detail-modal')">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+
+</html>
