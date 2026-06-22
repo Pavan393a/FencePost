@@ -152,3 +152,4 @@ open http://localhost:3000
 
 - [docs/PRODUCT-MARKET-FIT.md](docs/PRODUCT-MARKET-FIT.md) — product-market-fit strategy: ICP, the wedge use case, competitive landscape, positioning, pricing, and a roadmap to PMF mapped to concrete code changes.
 - [docs/PRODUCT-SHAPING.md](docs/PRODUCT-SHAPING.md) — research-driven product-shaping process: how Wispr Flow and Perplexity made specific feature decisions, the repeatable method, and how to apply it to Fencepost (interrupt design, magic moment, sequenced roadmap).
+- [docs/IS-IT-WORTH-BETTING-ON.md](docs/IS-IT-WORTH-BETTING-ON.md) — idea validation: a bet-worthiness scorecard, the billion-dollar lens, a low-friction evidence/social-listening playbook, defensibility vs native (Anthropic/OpenAI/MCP) permissions, and the foundation-stays-form-evolves playbook.
