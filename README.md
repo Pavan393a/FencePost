@@ -151,3 +151,4 @@ open http://localhost:3000
 ## Further Reading
 
 - [docs/PRODUCT-MARKET-FIT.md](docs/PRODUCT-MARKET-FIT.md) — product-market-fit strategy: ICP, the wedge use case, competitive landscape, positioning, pricing, and a roadmap to PMF mapped to concrete code changes.
+- [docs/PRODUCT-SHAPING.md](docs/PRODUCT-SHAPING.md) — research-driven product-shaping process: how Wispr Flow and Perplexity made specific feature decisions, the repeatable method, and how to apply it to Fencepost (interrupt design, magic moment, sequenced roadmap).
