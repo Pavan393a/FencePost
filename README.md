@@ -147,7 +147,7 @@ open http://localhost:3000
 - Keep `.env` and local database files out of Git.
 - The `.agents/` and `.windsurf/` folders are part of the project workflow and should usually stay tracked.
 - If you want to trace a request end to end, start at `src/server.ts` and follow the proxy chain.
-=======
-# FencePost
-Fencepost is the identity and access control layer for AI agents. It sits between every agent and the real-world services it uses, giving each agent scoped permissions, automatic credential rotation, and a clear audit trail from one dashboard. Users never provide API keys; they register an agent, get a scoped token, and point the agent.
->>>>>>> origin/main
+
+## Further Reading
+
+- [docs/PRODUCT-MARKET-FIT.md](docs/PRODUCT-MARKET-FIT.md) — product-market-fit strategy: ICP, the wedge use case, competitive landscape, positioning, pricing, and a roadmap to PMF mapped to concrete code changes.
